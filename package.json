@@ -1,6 +1,6 @@
 {
   "name": "dsh-memory",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "DSH 记忆模块：项目记忆 (dsh.md) 与跨项目记忆 (D:\\dsh\\MEMORY.md)，会话开始/压缩后自动注入，侧边栏可视化编辑。",
   "type": "module",
   "icon": "icon.svg",
