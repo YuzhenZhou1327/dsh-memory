@@ -38,6 +38,7 @@
 ctx.systemPrompt.context({
   name: 'dsh-memory',
   order: 900,
+  interpolate: false,                          // 原样注入，不做 {{变量}} 模板替换
   text: (context) => memorySnapshot(context)   // 每次组装请求时同步读盘
 })
 ```
@@ -47,6 +48,14 @@ DSH 每次组装请求都会重新执行 `text()`，因此：
 1. **会话开始时**出现一次；
 2. **上下文被压缩后**，上一份快照被压缩掉了，下一次组装自动再追加一份；
 3. 内容没变时文本稳定，不会重复追加。
+
+`interpolate: false` 是必须的：DSH 默认会对 context 文本做 `{{变量}}` 模板替换（变量表只注册了 `provider`、`model`）。记忆正文里出现 `{{conversation}}` 这类字面量（文档示例、代码片段）时，整轮请求会直接抛错：
+
+```
+unknown prompt variable "{{conversation}}" in context "dsh-memory"; registered variables: provider, model
+```
+
+关闭插值后，记忆里的 `{{...}}` 会原样进入提示词。
 
 快照长这样（`memorySnapshot()` 的输出）：
 

@@ -252,7 +252,13 @@ export function apply(ctx, config) {
 
   register(() => ctx.systemPrompt.section({ name: 'dsh-memory.policy', order: 1950, text: POLICY }), 'dsh-memory.policy')
   register(
-    () => ctx.systemPrompt.context({ name: 'dsh-memory', order: 900, text: (context) => memorySnapshot(context) }),
+    () =>
+      ctx.systemPrompt.context({
+        name: 'dsh-memory',
+        order: 900,
+        interpolate: false,
+        text: (context) => memorySnapshot(context),
+      }),
     'dsh-memory.context'
   )
 
