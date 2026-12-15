@@ -124,7 +124,9 @@ window.__ModuleLoader__.load({
       },
       itemActive: {
         background: 'var(--dsw-alias-bg-layer-2)',
-        borderColor: 'var(--dsw-alias-border-l2)'
+        // 必须整条覆盖 border 简写。只覆盖 borderColor 的话，React 取消选中时会清空
+        // border-color 这个长属性，颜色回落到 currentColor，旧选中项会残留白色描边。
+        border: '1px solid var(--dsw-alias-border-l2)'
       },
       itemTitle: { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
       itemWorktree: { paddingLeft: 18 },
