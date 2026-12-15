@@ -10,7 +10,7 @@
  *   2. 每次上下文压缩之后，旧的快照消息被压缩替换掉，运行时上下文投影会重新追加一份新的快照。
  * 文本内容不变 -> 不会重复追加；内容变了 -> 只追加一次。
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 
@@ -458,6 +458,7 @@ export function apply(ctx, config) {
       workspaces.push({
         key: `ws:${workspace.id}`,
         id: String(workspace.id),
+        kind: 'workspace',
         label: typeof workspace.title === 'string' && workspace.title.length > 0 ? workspace.title : basename(workspace.path),
         workspacePath: workspace.path,
         path: described.path,
@@ -471,6 +472,31 @@ export function apply(ctx, config) {
       })
     }
     workspaces.sort((a, b) => Number(a.default) - Number(b.default))
+
+    const expanded = []
+    for (const entry of workspaces) {
+      expanded.push(entry)
+      for (const wt of listWorktreeDirs(entry.workspacePath)) {
+        const file = projectFileOf(wt.path)
+        const described = describeFile(file, cfg.projectMaxChars)
+        expanded.push({
+          key: `wt:${entry.id}:${wt.rel}`,
+          id: `${entry.id}:${wt.rel}`,
+          kind: 'worktree',
+          label: `${entry.label} › ${wt.rel}`,
+          workspacePath: wt.path,
+          parentWorkspaceId: entry.id,
+          path: described.path,
+          chars: described.chars,
+          exists: described.exists,
+          limit: described.limit,
+          content: described.content,
+          writable: true,
+          default: false,
+          hint: 'worktree'
+        })
+      }
+    }
 
     const global = describeFile(cfg.globalPath, cfg.globalMaxChars)
     return {
@@ -490,7 +516,7 @@ export function apply(ctx, config) {
         default: false,
         hint: '所有项目共享'
       },
-      workspaces
+      workspaces: expanded
     }
   }
 
@@ -520,6 +546,23 @@ export function apply(ctx, config) {
       file = cfg.globalPath
       limit = cfg.globalMaxChars
       label = '跨项目记忆'
+    } else if (key.startsWith('wt:')) {
+      const rest = key.slice(3)
+      const sep = rest.indexOf(':')
+      const workspace = sep > 0 ? findWorkspace(rest.slice(0, sep)) : undefined
+      if (!workspace) {
+        writeJson(res, 404, { error: '工作区不存在' })
+        return
+      }
+      const rel = rest.slice(sep + 1)
+      const found = listWorktreeDirs(workspace.path).find((wt) => wt.rel === rel)
+      if (!found) {
+        writeJson(res, 404, { error: '工作树不存在或已移除' })
+        return
+      }
+      file = projectFileOf(found.path)
+      limit = cfg.projectMaxChars
+      label = found.rel
     } else if (key.startsWith('ws:')) {
       const id = key.slice(3)
       const workspace = findWorkspace(id)
@@ -610,6 +653,41 @@ function dshHomes() {
 }
 
 // -------------------------------------------------------------------- 工具函数
+/**
+ * 列出工作区目录下的 Git worktree 检出目录。
+ * DSH 的 worktree 默认位于 <项目根>/.agents/worktrees/<name>，可嵌套（检出目录里再建 worktree）。
+ * 只返回带 .git 的目录，避免把普通子目录当成 worktree。
+ */
+export function listWorktreeDirs(workspacePath) {
+  const found = []
+  const seen = new Set()
+  const walk = (root, relPrefix, depth) => {
+    const pool = join(root, '.agents', 'worktrees')
+    let entries
+    try {
+      entries = readdirSync(pool, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue
+      const abs = join(pool, entry.name)
+      if (seen.has(abs)) continue
+      seen.add(abs)
+      if (!existsSync(join(abs, '.git'))) continue
+      const rel = relPrefix ? `${relPrefix}/${entry.name}` : entry.name
+      found.push({ path: abs, rel })
+      if (depth > 1) walk(abs, rel, depth - 1)
+    }
+  }
+  try {
+    walk(workspacePath, '', 3)
+  } catch {
+    /* ignore */
+  }
+  return found
+}
+
 function readTextSafe(file) {
   try {
     return readFileSync(file, 'utf8')

@@ -24,6 +24,7 @@ window.__ModuleLoader__.load({
         'page.refresh': '刷新',
         'page.global': '跨项目记忆',
         'page.projects': '项目记忆',
+        'page.worktree': '工作树',
         'page.save': '保存',
         'page.saving': '保存中…',
         'page.characters': '字符',
@@ -46,6 +47,7 @@ window.__ModuleLoader__.load({
         'page.refresh': 'Refresh',
         'page.global': 'Cross-project memory',
         'page.projects': 'Project memory',
+        'page.worktree': 'worktree',
         'page.save': 'Save',
         'page.saving': 'Saving…',
         'page.characters': 'chars',
@@ -125,6 +127,7 @@ window.__ModuleLoader__.load({
         borderColor: 'var(--dsw-alias-border-l2)'
       },
       itemTitle: { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+      itemWorktree: { paddingLeft: 18 },
       itemMeta: {
         display: 'block',
         color: 'var(--dsw-alias-label-secondary)',
@@ -355,7 +358,8 @@ window.__ModuleLoader__.load({
       const itemMeta = (item) => {
         if (item.key !== 'global' && item.default) return tt('page.defaultWorkspace')
         const status = item.exists ? '' : ` · ${tt('page.missing')}`
-        return `${item.chars}/${item.limit} ${tt('page.characters')}${status}`
+        const kind = item.worktree ? `${tt('page.worktree')} · ` : ''
+        return `${kind}${item.chars}/${item.limit} ${tt('page.characters')}${status}`
       }
 
       return h(
@@ -387,7 +391,7 @@ window.__ModuleLoader__.load({
                   {
                     key: item.key,
                     type: 'button',
-                    style: merge(S.item, item.key === entry?.key && S.itemActive),
+                    style: merge(S.item, item.key === entry?.key && S.itemActive, item.worktree && S.itemWorktree),
                     onClick: () => select(item.key),
                     title: item.path
                   },

@@ -15,7 +15,7 @@
 | 主动写入 | 内置 `memory_read` / `memory_write` 工具，模型在对话中自行判断要不要更新 |
 | 提醒兜底 | 一轮对话产生了实质内容却没写记忆时，下一轮自动补一条提醒（不额外消耗模型调用） |
 | 长度上限 | 超限写入被拒绝，并提示先压缩存量记忆；面板里超限直接禁用保存 |
-| 可视化管理 | 侧边栏「记忆」面板：查看/编辑跨项目记忆与每个工作区的项目记忆 |
+| 可视化管理 | 侧边栏「记忆」面板：查看/编辑跨项目记忆与每个工作区的项目记忆，以及各工作区的 worktree 的 `dsh.md` |
 | 默认工作区豁免 | 在 DSH 默认工作目录下只使用跨项目记忆，不产生 `dsh.md` |
 
 ## 两类记忆
@@ -26,6 +26,7 @@
 | 项目记忆 | `<项目根>\dsh.md` | 仅当前项目：架构要点、约定、常用命令、踩过的坑、关键决策 | 4000 字符 |
 
 - 项目记忆默认启用，除非会话工作目录就是 DSH 的**默认工作区**（通过 `~/.dsh/storages/workspace.json` 里的 `defaultWorkspaceId` 判定）。
+- 项目记忆跟着**会话当前工作目录**走：用 `create_worktree` 进入 worktree 后，注入、读写的就是 `<worktree>\dsh.md`（不回退到主仓库根目录）；切回根目录后恢复为主仓库的 `dsh.md`。
 - 两个路径都可配置，见 [配置](#配置)。
 
 ## 工作原理
@@ -166,10 +167,13 @@ npm install "D:\path\to\dsh-memory-plugin"      # 或 npm link
 
 侧边栏「记忆」图标（书形）→ 左侧列出跨项目记忆与每个工作区的项目记忆，右侧编辑：
 
+- 工作区下列出它的 worktree（缩进、标「工作树」），可查看/编辑各自独立的 `dsh.md`；
 - 实时字符计数 / 上限；
 - 默认工作区的项目记忆显示「默认工作目录，不启用项目记忆」，只读；
 - 超限时保存按钮禁用；
 - `Ctrl/Cmd + S` 保存。
+
+worktree 的发现方式：扫描每个工作区目录下的 `.agents/worktrees/*`（DSH 默认的 worktree 池，也扫描其中再嵌套的 worktree），只认带 `.git` 的目录。若在 DSH 配置里把 worktree 的 `directory` 改到别处，面板不会列出这些 worktree。
 
 ### 界面接口
 
@@ -178,7 +182,7 @@ npm install "D:\path\to\dsh-memory-plugin"      # 或 npm link
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | `GET` | `/api/dsh-memory/live/state` | 记忆列表：路径、字符数、上限、全文、是否可写 |
-| `POST` | `/api/dsh-memory/live/write` | `{ "key": "global" \| "ws:<workspaceId>", "content": "..." }` |
+| `POST` | `/api/dsh-memory/live/write` | `{ "key": "global" \| "ws:<workspaceId>" \| "wt:<workspaceId>:<worktree>", "content": "..." }` |
 
 ## 配置
 
@@ -241,6 +245,7 @@ dsh-memory-plugin/
 - 长度按 UTF-16 code unit 计算（JS 的 `string.length`），中文/emoji 的计法与字节数不同。
 - 注入的内容每轮都要重新支付 token，记忆不是越多越好；保持在接近上限但仍有取舍的状态即可。
 - 默认 `globalPath` 是作者机器上的 `D:\dsh\MEMORY.md`，其他平台请显式配置。
+- 面板只列出 `workspaceRegistry` 里的工作区及其 `.agents/worktrees` 下的 worktree；worktree 不是工作区，其他位置的自定义 worktree 不会被发现。
 
 ## License
 
